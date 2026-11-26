@@ -1,0 +1,17 @@
+{
+  "format": "gym_log_routines",
+  "version": 1,
+  "routines": [
+    {
+      "name": "Empujar A",
+      "day": "Lunes",
+      "groups": ["Pecho", "Hombros", "Tríceps"],
+      "movement": "Empujar",
+      "exercises": [
+        {"name": "Press de pecho", "group": "Pecho", "movement": "Empujar", "machineHint": "Máquina de pecho", "icon": "pecho", "sets": 3, "reps": 10},
+        {"name": "Press de hombros", "group": "Hombros", "movement": "Empujar", "machineHint": "Máquina de hombros", "icon": "pesas", "sets": 3, "reps": 10},
+        {"name": "Extensión de tríceps", "group": "Tríceps", "movement": "Empujar", "machineHint": "Polea", "icon": "polea", "sets": 3, "reps": 12}
+      ]
+    }
+  ]
+}

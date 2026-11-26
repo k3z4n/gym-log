@@ -1,0 +1,576 @@
+import 'dart:typed_data';
+import 'package:material_ui/material_ui.dart';
+import 'common.dart';
+import 'models.dart';
+import 'store.dart';
+import 'machine_screens.dart';
+import 'transfer.dart';
+
+List<Visual> exerciseVisuals(GymStore store, Exercise e) => [
+  Visual(photo: e.photo, icon: e.icon),
+  if (store.machine(e.machineId) case final m?)
+    Visual(photo: m.photo, icon: m.icon),
+];
+
+class ExerciseCard extends StatelessWidget {
+  const ExerciseCard({super.key, required this.store, required this.exercise});
+  final GymStore store;
+  final Exercise exercise;
+  @override
+  Widget build(BuildContext context) {
+    final e = exercise;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () =>
+            openPage(context, ExercisePage(store: store, exerciseId: e.id)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            VisualCollage(visuals: exerciseVisuals(store, e), record: e.record),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.name,
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    '${e.group} · ${e.movement}',
+                    style: const TextStyle(color: lime),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${store.machine(e.machineId)?.name ?? 'Sin máquina / peso libre'} · ${e.sets.length} series',
+                  ),
+                  if (e.sets.isNotEmpty)
+                    Text(
+                      'Última vez: ${dateLabel(e.sets.first.date)}',
+                      style: const TextStyle(color: Colors.grey),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ExerciseEditor extends StatefulWidget {
+  const ExerciseEditor({
+    super.key,
+    required this.store,
+    this.exercise,
+    this.recommendation,
+    this.initialMachineId,
+  });
+  final GymStore store;
+  final Exercise? exercise;
+  final RoutineExercise? recommendation;
+  final String? initialMachineId;
+  @override
+  State<ExerciseEditor> createState() => _ExerciseEditorState();
+}
+
+class _ExerciseEditorState extends State<ExerciseEditor> {
+  final form = GlobalKey<FormState>();
+  late final name = TextEditingController(
+    text: widget.exercise?.name ?? widget.recommendation?.name,
+  );
+  final kg = TextEditingController();
+  late final reps = TextEditingController(
+    text: '${widget.recommendation?.reps ?? 10}',
+  );
+  late String group =
+      widget.exercise?.group ?? widget.recommendation?.group ?? 'Piernas';
+  late String movement =
+      widget.exercise?.movement ?? widget.recommendation?.movement ?? 'Mixto';
+  late String? machineId =
+      widget.exercise?.machineId ?? widget.initialMachineId;
+  late String icon =
+      widget.exercise?.icon ?? widget.recommendation?.icon ?? 'pesas';
+  late Uint8List? photo = widget.exercise?.photo;
+  bool busy = false;
+  @override
+  void dispose() {
+    name.dispose();
+    kg.dispose();
+    reps.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(
+        widget.exercise == null ? 'Registrar ejercicio' : 'Editar ejercicio',
+      ),
+    ),
+    body: pageBody([
+      TextFormField(
+        controller: name,
+        validator: requiredName,
+        maxLength: 80,
+        decoration: const InputDecoration(
+          labelText: 'Ejercicio realizado',
+          hintText: 'Ej. Jalón al pecho',
+        ),
+      ),
+      gap,
+      DropdownButtonFormField<String>(
+        initialValue: group,
+        decoration: const InputDecoration(labelText: 'Grupo muscular'),
+        items: muscleGroups
+            .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+            .toList(),
+        onChanged: (v) => setState(() => group = v!),
+      ),
+      gap,
+      DropdownButtonFormField<String>(
+        initialValue: movement,
+        decoration: const InputDecoration(labelText: 'Tipo de movimiento'),
+        items: movements
+            .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+            .toList(),
+        onChanged: (v) => setState(() => movement = v!),
+      ),
+      gap,
+      ListenableBuilder(
+        listenable: widget.store,
+        builder: (context, _) => DropdownButtonFormField<String>(
+          key: ValueKey(machineId),
+          initialValue: machineId ?? '',
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Máquina utilizada'),
+          items: [
+            const DropdownMenuItem(
+              value: '',
+              child: Text('Sin máquina / peso libre'),
+            ),
+            ...widget.store.machines.map(
+              (m) => DropdownMenuItem(
+                value: m.id,
+                child: Text(m.name, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          ],
+          onChanged: (v) => setState(() => machineId = v == '' ? null : v),
+        ),
+      ),
+      TextButton.icon(
+        onPressed: busy
+            ? null
+            : () async {
+                final id = await openPage<String>(
+                  context,
+                  MachineEditor(store: widget.store),
+                );
+                if (id != null && mounted) setState(() => machineId = id);
+              },
+        icon: const Icon(Icons.add),
+        label: const Text('Registrar otra máquina'),
+      ),
+      gap,
+      if (widget.recommendation?.machineHint.isNotEmpty ?? false)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Text(
+            'Equipo sugerido: ${widget.recommendation!.machineHint}. Elige el equipo que realmente usaste.',
+            style: const TextStyle(color: Colors.grey),
+          ),
+        ),
+      VisualPicker(
+        photo: photo,
+        icon: icon,
+        onChanged: (p, i) => setState(() {
+          photo = p;
+          icon = i;
+        }),
+      ),
+      gap,
+      if (widget.exercise == null) ...[
+        const Text(
+          'Primera serie realizada',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+        ),
+        const Text(
+          'Ingresa el peso que usaste. La rutina no prescribe cargas.',
+        ),
+        gap,
+        TextFormField(
+          controller: kg,
+          validator: validKg,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Peso realizado',
+            suffixText: 'kg',
+          ),
+        ),
+        gap,
+        TextFormField(
+          controller: reps,
+          validator: positiveInt,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Repeticiones realizadas',
+          ),
+        ),
+        gap,
+      ],
+      FilledButton.icon(
+        onPressed: busy
+            ? null
+            : () async {
+                if (!form.currentState!.validate()) return;
+                setState(() => busy = true);
+                final id = widget.exercise?.id ?? newId();
+                try {
+                  await widget.store.putExercise(
+                    Exercise(
+                      id: id,
+                      name: name.text.trim(),
+                      group: group,
+                      movement: movement,
+                      machineId: machineId,
+                      photo: photo,
+                      icon: icon,
+                    ),
+                    firstSet: widget.exercise == null
+                        ? WorkoutSet(
+                            id: newId(),
+                            kg: double.parse(kg.text.replaceAll(',', '.')),
+                            reps: int.parse(reps.text),
+                            date: DateTime.now(),
+                          )
+                        : null,
+                  );
+                  if (context.mounted) Navigator.pop(context);
+                } catch (e) {
+                  if (context.mounted) showError(context, e);
+                } finally {
+                  if (mounted) setState(() => busy = false);
+                }
+              },
+        icon: const Icon(Icons.check),
+        label: Text(
+          busy
+              ? 'Guardando…'
+              : widget.exercise == null
+              ? 'Guardar ejercicio y serie'
+              : 'Guardar cambios',
+        ),
+      ),
+    ], form: form),
+  );
+}
+
+class ExercisePage extends StatelessWidget {
+  const ExercisePage({
+    super.key,
+    required this.store,
+    required this.exerciseId,
+    this.targetReps,
+  });
+  final GymStore store;
+  final String exerciseId;
+  final int? targetReps;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) {
+      final e = store.exercises.where((e) => e.id == exerciseId).firstOrNull;
+      if (e == null) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: const Center(child: Text('Ejercicio eliminado')),
+        );
+      }
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(e.name),
+          actions: [
+            IconButton(
+              tooltip: 'Exportar historial del ejercicio',
+              icon: const Icon(Icons.file_download_outlined),
+              onPressed: () async {
+                try {
+                  await saveExport(
+                    context,
+                    historyCsv(store, exerciseId: e.id),
+                    'historial_ejercicio.csv',
+                    'text/csv',
+                  );
+                } catch (error) {
+                  if (context.mounted) showError(context, error);
+                }
+              },
+            ),
+            IconButton(
+              tooltip: 'Editar ejercicio',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () =>
+                  openPage(context, ExerciseEditor(store: store, exercise: e)),
+            ),
+            IconButton(
+              tooltip: 'Eliminar ejercicio',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () async {
+                if (!await confirm(
+                  context,
+                  '¿Eliminar ejercicio?',
+                  'Se eliminarán este ejercicio y sus series. La máquina y las rutinas se conservarán.',
+                )) {
+                  return;
+                }
+                try {
+                  await store.deleteExercise(e.id);
+                  if (context.mounted) Navigator.pop(context);
+                } catch (error) {
+                  if (context.mounted) showError(context, error);
+                }
+              },
+            ),
+          ],
+        ),
+        body: pageBody([
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: VisualCollage(
+              visuals: exerciseVisuals(store, e),
+              record: e.record,
+              height: 240,
+            ),
+          ),
+          gap,
+          Text(
+            '${e.group} · ${e.movement}',
+            style: const TextStyle(color: lime),
+          ),
+          if (store.machine(e.machineId) case final m?)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(visualIcon(m.icon)),
+              title: Text(m.name),
+              subtitle: const Text('Ver todos los ejercicios de esta máquina'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  openPage(context, MachinePage(store: store, machineId: m.id)),
+            )
+          else
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text('Sin máquina / peso libre'),
+            ),
+          const Text(
+            'Series realizadas',
+            style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+          ),
+          gap,
+          if (e.sets.isEmpty)
+            const EmptyState(
+              title: 'Todavía no hay series',
+              text: 'Registra el peso y las repeticiones que realizaste.',
+            ),
+          ...e.sets.map(
+            (s) => Card(
+              child: ListTile(
+                leading: Icon(
+                  s.kg == e.record
+                      ? Icons.emoji_events_outlined
+                      : Icons.fitness_center,
+                  color: lime,
+                ),
+                title: Text('${weight(s.kg)} kg × ${s.reps} repeticiones'),
+                subtitle: Text(dateLabel(s.date)),
+                onTap: () => showDialog<void>(
+                  context: context,
+                  builder: (_) =>
+                      SetDialog(store: store, exercise: e, existing: s),
+                ),
+                trailing: IconButton(
+                  tooltip: 'Eliminar serie',
+                  icon: const Icon(Icons.close),
+                  onPressed: () async {
+                    if (!await confirm(
+                      context,
+                      '¿Eliminar serie?',
+                      'Se recalculará el récord de este ejercicio y de su máquina.',
+                    )) {
+                      return;
+                    }
+                    try {
+                      await store.deleteSet(s.id);
+                    } catch (error) {
+                      if (context.mounted) showError(context, error);
+                    }
+                  },
+                ),
+              ),
+            ),
+          ),
+        ]),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) =>
+                SetDialog(store: store, exercise: e, targetReps: targetReps),
+          ),
+          icon: const Icon(Icons.add),
+          label: const Text('Registrar serie'),
+        ),
+      );
+    },
+  );
+}
+
+class SetDialog extends StatefulWidget {
+  const SetDialog({
+    super.key,
+    required this.store,
+    required this.exercise,
+    this.targetReps,
+    this.existing,
+  });
+  final GymStore store;
+  final Exercise exercise;
+  final int? targetReps;
+  final WorkoutSet? existing;
+  @override
+  State<SetDialog> createState() => _SetDialogState();
+}
+
+class _SetDialogState extends State<SetDialog> {
+  final form = GlobalKey<FormState>();
+  late final kg = TextEditingController(
+    text: widget.existing != null
+        ? weight(widget.existing!.kg)
+        : widget.exercise.sets.isEmpty
+        ? ''
+        : weight(widget.exercise.sets.first.kg),
+  );
+  late final reps = TextEditingController(
+    text:
+        '${widget.existing?.reps ?? widget.targetReps ?? (widget.exercise.sets.isEmpty ? 10 : widget.exercise.sets.first.reps)}',
+  );
+  late DateTime date = widget.existing?.date ?? DateTime.now();
+  bool busy = false;
+  @override
+  void dispose() {
+    kg.dispose();
+    reps.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.existing == null ? 'Registrar serie' : 'Editar serie'),
+    content: SingleChildScrollView(
+      child: Form(
+        key: form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(widget.exercise.name),
+            gap,
+            TextFormField(
+              controller: kg,
+              validator: validKg,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Peso realizado',
+                suffixText: 'kg',
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (widget.existing == null && widget.exercise.sets.isNotEmpty)
+              const Text(
+                'Se muestra tu último peso usado, no una recomendación.',
+                style: TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+            gap,
+            TextFormField(
+              controller: reps,
+              validator: positiveInt,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Repeticiones realizadas',
+              ),
+            ),
+            gap,
+            TextButton.icon(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: date,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime.now().add(const Duration(days: 1)),
+                      );
+                      if (picked == null || !context.mounted) return;
+                      final time = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay.fromDateTime(date),
+                      );
+                      if (time != null && mounted) {
+                        setState(
+                          () => date = DateTime(
+                            picked.year,
+                            picked.month,
+                            picked.day,
+                            time.hour,
+                            time.minute,
+                          ),
+                        );
+                      }
+                    },
+              icon: const Icon(Icons.event),
+              label: Text(dateLabel(date)),
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: busy ? null : () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: busy
+            ? null
+            : () async {
+                if (!form.currentState!.validate()) return;
+                setState(() => busy = true);
+                try {
+                  await widget.store.addSet(
+                    widget.exercise.id,
+                    WorkoutSet(
+                      id: widget.existing?.id ?? newId(),
+                      kg: double.parse(kg.text.replaceAll(',', '.')),
+                      reps: int.parse(reps.text),
+                      date: date,
+                    ),
+                  );
+                  if (context.mounted) Navigator.pop(context);
+                } catch (error) {
+                  if (context.mounted) showError(context, error);
+                } finally {
+                  if (mounted) setState(() => busy = false);
+                }
+              },
+        child: Text(busy ? 'Guardando…' : 'Guardar'),
+      ),
+    ],
+  );
+}

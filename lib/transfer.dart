@@ -131,11 +131,11 @@ String historyCsv(GymStore store, {String? machineId, String? exerciseId}) {
   ];
   final entries = <({Exercise exercise, WorkoutSet set})>[];
   for (final e in store.exercises) {
-    if (machineId != null && e.machineId != machineId ||
-        exerciseId != null && e.id != exerciseId) {
+    if (exerciseId != null && e.id != exerciseId) {
       continue;
     }
     for (final s in e.sets) {
+      if (machineId != null && s.machineId != machineId) continue;
       entries.add((exercise: e, set: s));
     }
   }
@@ -145,14 +145,15 @@ String historyCsv(GymStore store, {String? machineId, String? exerciseId}) {
     rows.add([
       s.date.toIso8601String(),
       e.name,
-      store.machine(e.machineId)?.name ?? 'Sin máquina',
+      store.machine(s.machineId)?.name ??
+          (s.machineId == null ? 'Sin máquina' : 'Equipo eliminado'),
       e.group,
       e.movement,
-      s.kg,
+      s.kg ?? '',
       s.reps,
       e.id,
       s.id,
-      e.machineId ?? '',
+      s.machineId ?? '',
     ]);
   }
   String cell(Object value) {

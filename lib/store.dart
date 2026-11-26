@@ -15,8 +15,12 @@ class GymStore extends ChangeNotifier {
   List<Routine> routines = [];
   static const exerciseSchema =
       'CREATE TABLE exercises (id TEXT PRIMARY KEY, name TEXT NOT NULL, muscle_group TEXT NOT NULL, movement TEXT NOT NULL, machine_id TEXT REFERENCES machines(id) ON DELETE SET NULL, photo BLOB, icon TEXT NOT NULL)';
-  static const setSchema =
+  static const legacySetSchema =
       '(id TEXT PRIMARY KEY, exercise_id TEXT NOT NULL REFERENCES exercises(id) ON DELETE CASCADE, kg REAL NOT NULL CHECK(kg >= 0), reps INTEGER NOT NULL CHECK(reps > 0), date TEXT NOT NULL)';
+  static final setSchema = legacySetSchema.replaceFirst(
+    'kg REAL NOT NULL CHECK(kg >= 0)',
+    "kg REAL CHECK(kg >= 0), unit TEXT NOT NULL DEFAULT 'kg', machine_id TEXT",
+  );
   static const planSchema =
       '(routine_id TEXT NOT NULL REFERENCES routines(id) ON DELETE CASCADE, position INTEGER NOT NULL, name TEXT NOT NULL, muscle_group TEXT NOT NULL, movement TEXT NOT NULL, machine_hint TEXT NOT NULL, icon TEXT NOT NULL, sets INTEGER NOT NULL CHECK(sets > 0), reps INTEGER NOT NULL CHECK(reps > 0), PRIMARY KEY(routine_id, position))';
 
@@ -32,7 +36,7 @@ class GymStore extends ChangeNotifier {
     final db = await factory.openDatabase(
       databasePath,
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
           await db.execute(
@@ -55,7 +59,7 @@ class GymStore extends ChangeNotifier {
             await db.execute(
               "INSERT INTO exercises (id, name, muscle_group, movement, machine_id, icon) SELECT id, name, muscle_group, 'Mixto', id, 'pesas' FROM machines",
             );
-            await db.execute('CREATE TABLE workout_sets_v2 $setSchema');
+            await db.execute('CREATE TABLE workout_sets_v2 $legacySetSchema');
             await db.execute(
               'INSERT INTO workout_sets_v2 SELECT id, machine_id, kg, reps, date FROM workout_sets',
             );
@@ -94,6 +98,21 @@ class GymStore extends ChangeNotifier {
               );
             }
             await _createVisuals(db);
+          }
+          if (old < 3) {
+            await db.execute('CREATE TABLE workout_sets_v3 $setSchema');
+            await db.execute(
+              'INSERT INTO workout_sets_v3 (id, exercise_id, kg, reps, date, machine_id) '
+              'SELECT s.id, s.exercise_id, s.kg, s.reps, s.date, e.machine_id '
+              'FROM workout_sets s JOIN exercises e ON e.id = s.exercise_id',
+            );
+            await db.execute('DROP TABLE workout_sets');
+            await db.execute(
+              'ALTER TABLE workout_sets_v3 RENAME TO workout_sets',
+            );
+            await db.execute(
+              'CREATE INDEX sets_exercise_date ON workout_sets(exercise_id, date)',
+            );
           }
         },
       ),
@@ -158,7 +177,9 @@ class GymStore extends ChangeNotifier {
                 .map(
                   (s) => WorkoutSet(
                     id: s['id'] as String,
-                    kg: (s['kg'] as num).toDouble(),
+                    kg: (s['kg'] as num?)?.toDouble(),
+                    unit: LoadUnit.values.byName(s['unit'] as String),
+                    machineId: s['machine_id'] as String?,
                     reps: s['reps'] as int,
                     date: DateTime.parse(s['date'] as String),
                   ),
@@ -205,8 +226,9 @@ class GymStore extends ChangeNotifier {
     ...forMachine(m.id).map((e) => Visual(photo: e.photo, icon: e.icon)),
   ];
   double? machineRecord(String id) {
-    final records = forMachine(id).map((e) => e.record).whereType<double>();
-    return records.isEmpty ? null : records.reduce((a, b) => a > b ? a : b);
+    return loadRecord(
+      exercises.expand((e) => e.sets).where((s) => s.machineId == id),
+    );
   }
 
   Future<void> putMachine(Machine m) async {
@@ -246,25 +268,47 @@ class GymStore extends ChangeNotifier {
         await t.insert('exercises', row);
       }
       if (firstSet != null) {
-        await t.insert('workout_sets', _setRow(e.id, firstSet));
+        await t.insert('workout_sets', _setRow(e.id, firstSet, e.machineId));
       }
     });
     await load();
   }
 
-  Map<String, Object> _setRow(String exerciseId, WorkoutSet s) => {
+  Map<String, Object?> _setRow(
+    String exerciseId,
+    WorkoutSet s,
+    String? machineId,
+  ) => {
     'id': s.id,
     'exercise_id': exerciseId,
     'kg': s.kg,
+    'unit': s.unit.name,
+    'machine_id': machineId,
     'reps': s.reps,
     'date': s.date.toIso8601String(),
   };
   Future<void> addSet(String exerciseId, WorkoutSet s) async {
-    await db.insert(
-      'workout_sets',
-      _setRow(exerciseId, s),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.transaction((t) async {
+      final existing = await t.query(
+        'workout_sets',
+        columns: ['machine_id'],
+        where: 'id = ? AND exercise_id = ?',
+        whereArgs: [s.id, exerciseId],
+      );
+      final equipment = existing.isNotEmpty
+          ? existing.single
+          : (await t.query(
+              'exercises',
+              columns: ['machine_id'],
+              where: 'id = ?',
+              whereArgs: [exerciseId],
+            )).single;
+      await t.insert(
+        'workout_sets',
+        _setRow(exerciseId, s, equipment['machine_id'] as String?),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
     await load();
   }
 
@@ -323,6 +367,12 @@ class GymStore extends ChangeNotifier {
       );
       await t.update(
         'exercises',
+        {'machine_id': targetId},
+        where: 'machine_id = ?',
+        whereArgs: [sourceId],
+      );
+      await t.update(
+        'workout_sets',
         {'machine_id': targetId},
         where: 'machine_id = ?',
         whereArgs: [sourceId],

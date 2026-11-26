@@ -40,9 +40,13 @@ class WorkoutSet {
     required this.kg,
     required this.reps,
     required this.date,
+    this.unit = LoadUnit.kg,
+    this.machineId,
   });
   final String id;
-  final double kg;
+  final double? kg;
+  final LoadUnit unit;
+  final String? machineId;
   final int reps;
   final DateTime date;
 }
@@ -81,7 +85,17 @@ class Exercise {
   final String? machineId;
   final Uint8List? photo;
   final List<WorkoutSet> sets;
-  double? get record => sets.isEmpty ? null : sets.map((s) => s.kg).reduce(max);
+  double? get record => loadRecord(sets);
+
+  WorkoutSet? startingSet(int? reps) {
+    if (reps == null || reps <= 0) return null;
+    for (final set in sets) {
+      if (set.machineId == machineId && (set.kg ?? 0) > 0 && set.reps >= reps) {
+        return set;
+      }
+    }
+    return null;
+  }
 }
 
 class RoutineExercise {
@@ -128,8 +142,29 @@ class Routine {
   };
 }
 
-String weight(double kg) =>
-    kg == kg.roundToDouble() ? kg.toInt().toString() : kg.toString();
+enum LoadUnit {
+  kg,
+  lb;
+
+  static const kgPerLb = 0.45359237;
+  double fromKg(double kg) => this == lb ? kg / kgPerLb : kg;
+  double toKg(double value) => this == lb ? value * kgPerLb : value;
+}
+
+String loadLabel(double kg) =>
+    '${weight(kg)} kg / ${weight(LoadUnit.lb.fromKg(kg))} lb';
+
+double? loadRecord(Iterable<WorkoutSet> sets) {
+  final loads = sets.map((s) => s.kg).whereType<double>().where((kg) => kg > 0);
+  return loads.isEmpty ? null : loads.reduce(max);
+}
+
+String weight(double kg) => kg == kg.roundToDouble()
+    ? kg.toInt().toString()
+    : kg
+          .toStringAsFixed(3)
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceFirst(RegExp(r'\.$'), '');
 String newId() => List.generate(
   16,
   (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),

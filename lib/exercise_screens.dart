@@ -1,3 +1,4 @@
+import 'load_input.dart';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'common.dart';
@@ -85,7 +86,7 @@ class _ExerciseEditorState extends State<ExerciseEditor> {
   late final name = TextEditingController(
     text: widget.exercise?.name ?? widget.recommendation?.name,
   );
-  final kg = TextEditingController();
+  final load = LoadDraft();
   late final reps = TextEditingController(
     text: '${widget.recommendation?.reps ?? 10}',
   );
@@ -102,7 +103,7 @@ class _ExerciseEditorState extends State<ExerciseEditor> {
   @override
   void dispose() {
     name.dispose();
-    kg.dispose();
+    load.dispose();
     reps.dispose();
     super.dispose();
   }
@@ -201,19 +202,8 @@ class _ExerciseEditorState extends State<ExerciseEditor> {
           'Primera serie realizada',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
-        const Text(
-          'Ingresa el peso que usaste. La rutina no prescribe cargas.',
-        ),
         gap,
-        TextFormField(
-          controller: kg,
-          validator: validKg,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Peso realizado',
-            suffixText: 'kg',
-          ),
-        ),
+        LoadInput(draft: load),
         gap,
         TextFormField(
           controller: reps,
@@ -246,7 +236,8 @@ class _ExerciseEditorState extends State<ExerciseEditor> {
                     firstSet: widget.exercise == null
                         ? WorkoutSet(
                             id: newId(),
-                            kg: double.parse(kg.text.replaceAll(',', '.')),
+                            kg: load.kg,
+                            unit: load.unit,
                             reps: int.parse(reps.text),
                             date: DateTime.now(),
                           )
@@ -383,12 +374,14 @@ class ExercisePage extends StatelessWidget {
             (s) => Card(
               child: ListTile(
                 leading: Icon(
-                  s.kg == e.record
+                  s.kg != null && s.kg == e.record
                       ? Icons.emoji_events_outlined
                       : Icons.fitness_center,
                   color: lime,
                 ),
-                title: Text('${weight(s.kg)} kg × ${s.reps} repeticiones'),
+                title: Text(
+                  '${s.kg == null ? 'Sin carga externa' : loadLabel(s.kg!)} × ${s.reps} repeticiones',
+                ),
                 subtitle: Text(dateLabel(s.date)),
                 onTap: () => showDialog<void>(
                   context: context,
@@ -449,13 +442,7 @@ class SetDialog extends StatefulWidget {
 
 class _SetDialogState extends State<SetDialog> {
   final form = GlobalKey<FormState>();
-  late final kg = TextEditingController(
-    text: widget.existing != null
-        ? weight(widget.existing!.kg)
-        : widget.exercise.sets.isEmpty
-        ? ''
-        : weight(widget.exercise.sets.first.kg),
-  );
+  late final load = LoadDraft(widget.existing);
   late final reps = TextEditingController(
     text:
         '${widget.existing?.reps ?? widget.targetReps ?? (widget.exercise.sets.isEmpty ? 10 : widget.exercise.sets.first.reps)}',
@@ -464,7 +451,7 @@ class _SetDialogState extends State<SetDialog> {
   bool busy = false;
   @override
   void dispose() {
-    kg.dispose();
+    load.dispose();
     reps.dispose();
     super.dispose();
   }
@@ -480,23 +467,11 @@ class _SetDialogState extends State<SetDialog> {
           children: [
             Text(widget.exercise.name),
             gap,
-            TextFormField(
-              controller: kg,
-              validator: validKg,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Peso realizado',
-                suffixText: 'kg',
-              ),
+            LoadInput(
+              draft: load,
+              exercise: widget.existing == null ? widget.exercise : null,
+              reps: reps,
             ),
-            const SizedBox(height: 8),
-            if (widget.existing == null && widget.exercise.sets.isNotEmpty)
-              const Text(
-                'Se muestra tu último peso usado, no una recomendación.',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
-              ),
             gap,
             TextFormField(
               controller: reps,
@@ -557,7 +532,8 @@ class _SetDialogState extends State<SetDialog> {
                     widget.exercise.id,
                     WorkoutSet(
                       id: widget.existing?.id ?? newId(),
-                      kg: double.parse(kg.text.replaceAll(',', '.')),
+                      kg: load.kg,
+                      unit: load.unit,
                       reps: int.parse(reps.text),
                       date: date,
                     ),

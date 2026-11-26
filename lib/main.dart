@@ -1,3 +1,4 @@
+import 'progress.dart';
 import 'package:material_ui/material_ui.dart';
 import 'common.dart';
 import 'models.dart';
@@ -212,274 +213,301 @@ class _HomeState extends State<Home> {
             ),
           ],
         ),
-        body: pageBody([
-          Text(
-            tab == 0 ? 'Lo que hiciste cuenta.' : 'Tu próxima sesión.',
-            style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            tab == 0
-                ? 'Ejercicios realizados, cargas e historial por máquina.'
-                : 'Recomendaciones por grupo muscular y empujar o jalar. Sin indicar peso.',
-            style: const TextStyle(color: Colors.grey),
-          ),
-          gap,
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: lime,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _stat(
-                    '${tab == 0 ? s.exercises.length : s.routines.length}',
-                    tab == 0 ? 'EJERCICIOS' : 'RUTINAS',
+        body: tab == 2
+            ? ProgressPage(store: s)
+            : pageBody([
+                Text(
+                  tab == 0 ? 'Lo que hiciste cuenta.' : 'Tu próxima sesión.',
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                Expanded(
-                  child: _stat(
-                    '${s.exercises.fold<int>(0, (n, e) => n + e.sets.length)}',
-                    'SERIES REALIZADAS',
-                  ),
+                const SizedBox(height: 8),
+                Text(
+                  tab == 0
+                      ? 'Ejercicios realizados, cargas e historial por máquina.'
+                      : 'Recomendaciones por grupo muscular y empujar o jalar. Sin indicar peso.',
+                  style: const TextStyle(color: Colors.grey),
                 ),
-                const Icon(Icons.trending_up, color: Colors.black, size: 32),
-              ],
-            ),
-          ),
-          gap,
-          TextField(
-            key: ValueKey('search-$tab'),
-            onChanged: (v) => setState(() => query = v),
-            decoration: InputDecoration(
-              hintText: tab == 0
-                  ? 'Buscar ejercicio o máquina'
-                  : 'Buscar rutina',
-              prefixIcon: const Icon(Icons.search),
-            ),
-          ),
-          gap,
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              SizedBox(
-                width: 180,
-                child: DropdownButtonFormField<String>(
-                  key: ValueKey('groups-$groupFilter-$tab'),
-                  initialValue: groupFilter,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Grupo muscular',
-                    isDense: true,
+                gap,
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: lime,
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('Todos')),
-                    ...muscleGroups.map(
-                      (g) => DropdownMenuItem(value: g, child: Text(g)),
-                    ),
-                  ],
-                  onChanged: (v) => setState(() => groupFilter = v!),
-                ),
-              ),
-              SizedBox(
-                width: 170,
-                child: DropdownButtonFormField<String>(
-                  key: ValueKey('moves-$movementFilter-$tab'),
-                  initialValue: movementFilter,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Movimiento',
-                    isDense: true,
-                  ),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('Todos')),
-                    ...movements.map(
-                      (g) => DropdownMenuItem(value: g, child: Text(g)),
-                    ),
-                  ],
-                  onChanged: (v) => setState(() => movementFilter = v!),
-                ),
-              ),
-            ],
-          ),
-          gap,
-          if (tab == 0) ...[
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Agrupar por máquina'),
-              subtitle: const Text(
-                'Reunir los ejercicios y sus fotos o iconos',
-              ),
-              value: byMachine,
-              onChanged: (v) => setState(() => byMachine = v),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: transferring ? null : exportHistory,
-                icon: const Icon(Icons.file_download_outlined),
-                label: const Text('Exportar historial completo'),
-              ),
-            ),
-            gap,
-            if (visible.isEmpty)
-              EmptyState(
-                title: s.exercises.isEmpty
-                    ? 'Registra tu primer ejercicio'
-                    : 'Sin resultados',
-                text: s.exercises.isEmpty
-                    ? 'Elige una máquina o peso libre, un icono o foto, y registra lo que hiciste.'
-                    : 'Cambia la búsqueda o los filtros.',
-              ),
-            if (!byMachine)
-              ...visible.map((e) => ExerciseCard(store: s, exercise: e))
-            else
-              ...groups.map((id) {
-                final entries = visible
-                    .where((e) => e.machineId == id)
-                    .toList();
-                final machine = s.machine(id);
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      VisualCollage(
-                        visuals: machine == null
-                            ? entries
-                                  .map(
-                                    (e) => Visual(photo: e.photo, icon: e.icon),
-                                  )
-                                  .toList()
-                            : s.visualsFor(machine),
-                        record: machine == null
-                            ? null
-                            : s.machineRecord(machine.id),
-                      ),
-                      ListTile(
-                        title: Text(
-                          machine?.name ?? 'Sin máquina / peso libre',
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
+                      Expanded(
+                        child: _stat(
+                          '${tab == 0 ? s.exercises.length : s.routines.length}',
+                          tab == 0 ? 'EJERCICIOS' : 'RUTINAS',
                         ),
-                        subtitle: Text('${entries.length} ejercicios'),
-                        trailing: machine == null
-                            ? null
-                            : const Icon(Icons.chevron_right),
-                        onTap: machine == null
-                            ? null
-                            : () => openPage(
-                                context,
-                                MachinePage(store: s, machineId: machine.id),
-                              ),
                       ),
-                      ...entries.map(
-                        (e) => ListTile(
-                          leading: Icon(visualIcon(e.icon), color: lime),
-                          title: Text(e.name),
-                          subtitle: Text(
-                            '${e.group} · ${e.movement} · ${e.sets.length} series',
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => openPage(
-                            context,
-                            ExercisePage(store: s, exerciseId: e.id),
-                          ),
+                      Expanded(
+                        child: _stat(
+                          '${s.exercises.fold<int>(0, (n, e) => n + e.sets.length)}',
+                          'SERIES REALIZADAS',
                         ),
+                      ),
+                      const Icon(
+                        Icons.trending_up,
+                        color: Colors.black,
+                        size: 32,
                       ),
                     ],
                   ),
-                );
-              }),
-          ] else ...[
-            Wrap(
-              spacing: 8,
-              children: [
-                TextButton.icon(
-                  onPressed: transferring
-                      ? null
-                      : () => importRoutinesUi(context, s),
-                  icon: const Icon(Icons.file_upload_outlined),
-                  label: const Text('Importar'),
                 ),
-                TextButton.icon(
-                  onPressed: transferring ? null : exportPlans,
-                  icon: const Icon(Icons.file_download_outlined),
-                  label: const Text('Exportar todas'),
+                gap,
+                TextField(
+                  key: ValueKey('search-$tab'),
+                  onChanged: (v) => setState(() => query = v),
+                  decoration: InputDecoration(
+                    hintText: tab == 0
+                        ? 'Buscar ejercicio o máquina'
+                        : 'Buscar rutina',
+                    prefixIcon: const Icon(Icons.search),
+                  ),
                 ),
-              ],
-            ),
-            gap,
-            const Text(
-              'Mis rutinas',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            gap,
-            if (routines.isEmpty)
-              EmptyState(
-                title: s.routines.isEmpty
-                    ? 'Prepara lo que harás'
-                    : 'Sin resultados',
-                text:
-                    'Crea una rutina, importa un archivo o personaliza una recomendación.',
-                icon: Icons.playlist_add,
-              ),
-            ...routines.map(
-              (r) => RoutineCard(
-                routine: r,
-                onTap: () =>
-                    openPage(context, RoutinePage(store: s, routineId: r.id)),
-              ),
-            ),
-            gap,
-            const Text(
-              'Recomendaciones para personalizar',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-            const Text(
-              'Plantillas editables por músculos y movimiento. No se añaden a tu historial hasta que registres lo realizado.',
-            ),
-            gap,
-            ...recommendations
-                .where(
-                  (r) =>
-                      (groupFilter.isEmpty || r.groups.contains(groupFilter)) &&
-                      (movementFilter.isEmpty || r.movement == movementFilter),
-                )
-                .map(
-                  (r) => RoutineCard(
-                    routine: r,
-                    onTap: () => openPage(
-                      context,
-                      RoutineEditor(
-                        store: s,
-                        routine: Routine(
-                          id: newId(),
-                          name: r.name,
-                          movement: r.movement,
-                          groups: r.groups,
-                          exercises: r.exercises,
+                gap,
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    SizedBox(
+                      width: 180,
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('groups-$groupFilter-$tab'),
+                        initialValue: groupFilter,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Grupo muscular',
+                          isDense: true,
                         ),
+                        items: [
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('Todos'),
+                          ),
+                          ...muscleGroups.map(
+                            (g) => DropdownMenuItem(value: g, child: Text(g)),
+                          ),
+                        ],
+                        onChanged: (v) => setState(() => groupFilter = v!),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 170,
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('moves-$movementFilter-$tab'),
+                        initialValue: movementFilter,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Movimiento',
+                          isDense: true,
+                        ),
+                        items: [
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('Todos'),
+                          ),
+                          ...movements.map(
+                            (g) => DropdownMenuItem(value: g, child: Text(g)),
+                          ),
+                        ],
+                        onChanged: (v) => setState(() => movementFilter = v!),
+                      ),
+                    ),
+                  ],
+                ),
+                gap,
+                if (tab == 0) ...[
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Agrupar por máquina'),
+                    subtitle: const Text(
+                      'Reunir los ejercicios y sus fotos o iconos',
+                    ),
+                    value: byMachine,
+                    onChanged: (v) => setState(() => byMachine = v),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: transferring ? null : exportHistory,
+                      icon: const Icon(Icons.file_download_outlined),
+                      label: const Text('Exportar historial completo'),
+                    ),
+                  ),
+                  gap,
+                  if (visible.isEmpty)
+                    EmptyState(
+                      title: s.exercises.isEmpty
+                          ? 'Registra tu primer ejercicio'
+                          : 'Sin resultados',
+                      text: s.exercises.isEmpty
+                          ? 'Elige una máquina o peso libre, un icono o foto, y registra lo que hiciste.'
+                          : 'Cambia la búsqueda o los filtros.',
+                    ),
+                  if (!byMachine)
+                    ...visible.map((e) => ExerciseCard(store: s, exercise: e))
+                  else
+                    ...groups.map((id) {
+                      final entries = visible
+                          .where((e) => e.machineId == id)
+                          .toList();
+                      final machine = s.machine(id);
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            VisualCollage(
+                              visuals: machine == null
+                                  ? entries
+                                        .map(
+                                          (e) => Visual(
+                                            photo: e.photo,
+                                            icon: e.icon,
+                                          ),
+                                        )
+                                        .toList()
+                                  : s.visualsFor(machine),
+                              record: machine == null
+                                  ? null
+                                  : s.machineRecord(machine.id),
+                            ),
+                            ListTile(
+                              title: Text(
+                                machine?.name ?? 'Sin máquina / peso libre',
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              subtitle: Text('${entries.length} ejercicios'),
+                              trailing: machine == null
+                                  ? null
+                                  : const Icon(Icons.chevron_right),
+                              onTap: machine == null
+                                  ? null
+                                  : () => openPage(
+                                      context,
+                                      MachinePage(
+                                        store: s,
+                                        machineId: machine.id,
+                                      ),
+                                    ),
+                            ),
+                            ...entries.map(
+                              (e) => ListTile(
+                                leading: Icon(visualIcon(e.icon), color: lime),
+                                title: Text(e.name),
+                                subtitle: Text(
+                                  '${e.group} · ${e.movement} · ${e.sets.length} series',
+                                ),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => openPage(
+                                  context,
+                                  ExercisePage(store: s, exerciseId: e.id),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                ] else ...[
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton.icon(
+                        onPressed: transferring
+                            ? null
+                            : () => importRoutinesUi(context, s),
+                        icon: const Icon(Icons.file_upload_outlined),
+                        label: const Text('Importar'),
+                      ),
+                      TextButton.icon(
+                        onPressed: transferring ? null : exportPlans,
+                        icon: const Icon(Icons.file_download_outlined),
+                        label: const Text('Exportar todas'),
+                      ),
+                    ],
+                  ),
+                  gap,
+                  const Text(
+                    'Mis rutinas',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  ),
+                  gap,
+                  if (routines.isEmpty)
+                    EmptyState(
+                      title: s.routines.isEmpty
+                          ? 'Prepara lo que harás'
+                          : 'Sin resultados',
+                      text:
+                          'Crea una rutina, importa un archivo o personaliza una recomendación.',
+                      icon: Icons.playlist_add,
+                    ),
+                  ...routines.map(
+                    (r) => RoutineCard(
+                      routine: r,
+                      onTap: () => openPage(
+                        context,
+                        RoutinePage(store: s, routineId: r.id),
                       ),
                     ),
                   ),
+                  gap,
+                  const Text(
+                    'Recomendaciones para personalizar',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  ),
+                  const Text(
+                    'Plantillas editables por músculos y movimiento. No se añaden a tu historial hasta que registres lo realizado.',
+                  ),
+                  gap,
+                  ...recommendations
+                      .where(
+                        (r) =>
+                            (groupFilter.isEmpty ||
+                                r.groups.contains(groupFilter)) &&
+                            (movementFilter.isEmpty ||
+                                r.movement == movementFilter),
+                      )
+                      .map(
+                        (r) => RoutineCard(
+                          routine: r,
+                          onTap: () => openPage(
+                            context,
+                            RoutineEditor(
+                              store: s,
+                              routine: Routine(
+                                id: newId(),
+                                name: r.name,
+                                movement: r.movement,
+                                groups: r.groups,
+                                exercises: r.exercises,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                ],
+              ]),
+        floatingActionButton: tab == 2
+            ? null
+            : FloatingActionButton.extended(
+                onPressed: () => openPage(
+                  context,
+                  tab == 0 ? ExerciseEditor(store: s) : RoutineEditor(store: s),
                 ),
-          ],
-        ]),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => openPage(
-            context,
-            tab == 0 ? ExerciseEditor(store: s) : RoutineEditor(store: s),
-          ),
-          icon: const Icon(Icons.add),
-          label: Text(tab == 0 ? 'Registrar ejercicio' : 'Nueva rutina'),
-        ),
+                icon: const Icon(Icons.add),
+                label: Text(tab == 0 ? 'Registrar ejercicio' : 'Nueva rutina'),
+              ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
           onDestinationSelected: (i) => setState(() {
@@ -496,6 +524,10 @@ class _HomeState extends State<Home> {
             NavigationDestination(
               icon: Icon(Icons.calendar_month_outlined),
               label: 'Rutinas',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.show_chart),
+              label: 'Progreso',
             ),
           ],
         ),

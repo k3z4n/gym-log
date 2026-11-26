@@ -146,6 +146,40 @@ void main() {
       expect(store.exercises.single.sets.length, 1);
     },
   );
+  test(
+    'conserva carga opcional, unidad y equipo al editar una serie',
+    () async {
+      await seed();
+      final date = DateTime(2026, 11, 16);
+      await store.addSet(
+        'e1',
+        WorkoutSet(id: 'unloaded', kg: null, reps: 15, date: date),
+      );
+      var exercise = store.exercises.firstWhere((e) => e.id == 'e1');
+      expect(exercise.sets.first.kg, isNull);
+      expect(exercise.startingSet(10)?.id, 's1');
+      expect(exercise.startingSet(11), isNull);
+
+      await store.assignMachine('e1', null);
+      const kg = 45 * LoadUnit.kgPerLb;
+      await store.addSet(
+        'e1',
+        WorkoutSet(
+          id: 'unloaded',
+          kg: kg,
+          unit: LoadUnit.lb,
+          reps: 15,
+          date: date,
+        ),
+      );
+      exercise = store.exercises.firstWhere((e) => e.id == 'e1');
+      expect(exercise.startingSet(10), isNull);
+      expect(exercise.sets.first.machineId, 'm');
+      expect(exercise.sets.first.unit, LoadUnit.lb);
+      expect(exercise.sets.first.kg, kg);
+    },
+  );
+
   test('editar o borrar serie recalcula los récords', () async {
     await seed();
     await store.addSet(
@@ -185,7 +219,7 @@ void main() {
     expect((await store.db.query('routines')).length, 2);
     expect(store.exercises, isEmpty);
   });
-  test('migración v1 a v2 conserva foto, historial y planes existentes', () async {
+  test('migración v1 a v3 conserva foto, historial y planes existentes', () async {
     await store.db.close();
     store.dispose();
     final oldPath = '${dir.path}/legacy.sqlite';
@@ -237,7 +271,7 @@ void main() {
     );
     await legacy.close();
     store = await GymStore.open(databasePath: oldPath);
-    expect(await store.db.getVersion(), 2);
+    expect(await store.db.getVersion(), 3);
     expect(store.machines.single.photo, [1, 2, 3]);
     expect(store.exercises.single.machineId, 'old');
     expect(store.exercises.single.sets.single.kg, 80.5);

@@ -13,8 +13,6 @@ class RoutineCard extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 14),
     child: ListTile(
-      contentPadding: const EdgeInsets.all(18),
-      leading: const CircleAvatar(child: Icon(Icons.playlist_add_check)),
       title: Text(
         routine.name,
         style: const TextStyle(fontWeight: FontWeight.bold),
@@ -537,65 +535,31 @@ class RoutinePage extends StatelessWidget {
           ],
         ),
         body: pageBody([
-          Text('${r.day} · ${r.movement}', style: const TextStyle(color: lime)),
-          gap,
           Text(
-            r.groups.join(' · '),
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            [
+              if (r.day != 'Sin día fijo') r.day,
+              r.movement,
+              ...r.groups,
+            ].join(' · '),
           ),
           gap,
-          const Text(
-            'Tu plan para el gimnasio',
-            style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold),
-          ),
-          const Text(
-            'Objetivos de ejercicios, series y repeticiones. Sin recomendaciones de peso.',
-          ),
-          gap,
-          ...r.exercises.asMap().entries.map((entry) {
-            final e = entry.value;
-            return Card(
-              margin: const EdgeInsets.only(bottom: 16),
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(visualIcon(e.icon), color: lime),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            '${entry.key + 1}. ${e.name}',
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    gap,
-                    Text('${e.group} · ${e.movement}'),
-                    Text('${e.sets} series × ${e.reps} repeticiones'),
-                    if (e.machineHint.isNotEmpty)
-                      Text(
-                        'Equipo sugerido: ${e.machineHint}',
-                        style: const TextStyle(color: Colors.grey),
-                      ),
-                    gap,
-                    FilledButton.tonalIcon(
-                      onPressed: () =>
-                          registerRecommendation(context, store, e),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Registrar lo realizado'),
-                    ),
-                  ],
-                ),
+          for (final e in r.exercises)
+            ListTile(
+              title: Text(e.name),
+              subtitle: Text(
+                [
+                  '${e.sets} × ${e.reps} rep.',
+                  e.group,
+                  if (e.machineHint.isNotEmpty) e.machineHint,
+                ].join(' · '),
               ),
-            );
-          }),
+              trailing: IconButton(
+                tooltip: 'Registrar',
+                onPressed: () => registerRecommendation(context, store, e),
+                icon: const Icon(Icons.add),
+              ),
+              onTap: () => registerRecommendation(context, store, e),
+            ),
         ]),
       );
     },

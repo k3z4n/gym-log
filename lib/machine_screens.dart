@@ -91,47 +91,13 @@ class MachineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entries = store.forMachine(machine.id);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () =>
-            openPage(context, MachinePage(store: store, machineId: machine.id)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            VisualCollage(
-              visuals: store.visualsFor(machine),
-              record: store.machineRecord(machine.id),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    machine.name,
-                    style: const TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    '${entries.length} ejercicios · ${entries.fold<int>(0, (n, e) => n + e.sets.length)} series',
-                  ),
-                  if (entries.isNotEmpty)
-                    Text(
-                      entries.map((e) => e.name).join(' · '),
-                      style: const TextStyle(color: Colors.grey),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ListTile(
+      leading: MachineThumbnail(machine: machine),
+      title: Text(machine.name),
+      subtitle: Text('${entries.length} ejercicios'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () =>
+          openPage(context, MachinePage(store: store, machineId: machine.id)),
     );
   }
 }
@@ -145,10 +111,6 @@ class MachinesPage extends StatelessWidget {
     builder: (context, _) => Scaffold(
       appBar: AppBar(title: const Text('Máquinas y equipos')),
       body: pageBody([
-        const Text(
-          'Agrupa tus ejercicios por el equipo que usaste. Puedes unir máquinas duplicadas conservando sus fotos e iconos.',
-        ),
-        gap,
         if (store.machines.isEmpty)
           const EmptyState(
             title: 'Registra tus equipos',
@@ -278,44 +240,41 @@ class MachinePage extends StatelessWidget {
           ],
         ),
         body: pageBody([
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: VisualCollage(
-              visuals: store.visualsFor(m),
-              record: store.machineRecord(m.id),
-              height: 230,
+          if (m.photo != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                height: 180,
+                width: double.infinity,
+                child: VisualTile(
+                  visual: Visual(photo: m.photo, icon: m.icon),
+                ),
+              ),
             ),
-          ),
-          gap,
-          const Text(
-            'Fotos e iconos de este equipo',
-            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-          ),
-          const Text(
-            'Las imágenes de los ejercicios se reúnen aquí; cada ejercicio mantiene sus propios registros.',
-          ),
-          gap,
-          SizedBox(
-            height: 90,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: store
-                  .visualsFor(m)
-                  .map(
-                    (v) => SizedBox(
-                      width: 95,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: VisualTile(visual: v),
+          if (m.visuals.any((v) => v.photo != null))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                child: const Text('Ver fotos'),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (context) => SimpleDialog(
+                    title: const Text('Fotos de la máquina'),
+                    children: [
+                      for (final visual in m.visuals.where(
+                        (v) => v.photo != null,
+                      ))
+                        SizedBox(
+                          height: 180,
+                          child: VisualTile(visual: visual),
                         ),
-                      ),
-                    ),
-                  )
-                  .toList(),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
+          if (store.machineRecord(m.id) case final record?)
+            Text('Récord · ${weight(record)} kg'),
           gap,
           const Text(
             'Ejercicios realizados',
@@ -341,4 +300,27 @@ class MachinePage extends StatelessWidget {
       );
     },
   );
+}
+
+class MachineThumbnail extends StatelessWidget {
+  const MachineThumbnail({super.key, required this.machine});
+  final Machine machine;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = machine.photo;
+    if (photo == null) return Icon(visualIcon(machine.icon));
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox.square(
+        dimension: 44,
+        child: Image.memory(
+          photo,
+          fit: BoxFit.cover,
+          cacheWidth: 132,
+          errorBuilder: (_, _, _) => Icon(visualIcon(machine.icon)),
+        ),
+      ),
+    );
+  }
 }

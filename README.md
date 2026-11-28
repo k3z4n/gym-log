@@ -6,9 +6,9 @@ Aplicación Flutter en español con SQLite local. No usa servidor, cuenta, recon
 
 La pestaña **Ejercicios** registra el nombre del ejercicio, grupo muscular, movimiento (Empujar, Jalar o Mixto), equipo utilizado y las series efectivas con carga opcional, repeticiones y fecha. Al crear un ejercicio se registra su primera serie; luego puedes seguir añadiendo series al mismo historial. Puedes corregir sus datos y editar o borrar las series.
 
-La foto es opcional: puedes elegir un icono. El récord es el mayor peso realmente registrado, se muestra en la tarjeta y se recalcula al editar o borrar series. Puedes registrar series sin carga externa o ingresar peso y lastre en kg o lb. Al añadir una serie, se sugiere una carga de partida basada en la serie más reciente del mismo ejercicio y equipo que alcanzó las repeticiones previstas. Los registros anteriores de 0 kg se conservan y puedes corregirlos manualmente.
+Las máquinas admiten una foto opcional. El récord es el mayor peso realmente registrado, se muestra en el mosaico y en el detalle y se recalcula al editar o borrar series. Puedes registrar series sin carga externa o ingresar peso y lastre en kg o lb. Al añadir una serie, se sugiere una carga de partida basada en la serie más reciente del mismo ejercicio y equipo que alcanzó las repeticiones previstas. Los registros anteriores de 0 kg se conservan y puedes corregirlos manualmente.
 
-En **Progreso** puedes consultar las series y repeticiones semanales por grupo muscular y ver cómo evolucionan la carga y las repeticiones de cada ejercicio por equipo.
+En **Progreso**, el calendario marca los días de entrenamiento con una ilustración del grupo muscular. Al elegir un día puedes consultar sus series y el resumen de la semana. En **Ejercicio** puedes ver la evolución de la carga y las repeticiones por equipo.
 
 ### Máquinas compartidas
 
@@ -16,9 +16,9 @@ Las máquinas representan el equipo físico. Por ejemplo, **Polea multifunción*
 
 - Crea o edita equipos desde el botón de categorías de la barra superior o desde el registro de un ejercicio.
 - Elige la misma máquina en varios ejercicios para clasificarlos juntos.
-- Activa **Agrupar por máquina** en Ejercicios. Se reúnen sus fotos e iconos en un collage; el detalle del equipo muestra la galería completa y los ejercicios asociados.
+- Activa **Agrupar por máquina** desde **Filtros** en Ejercicios. Los encabezados muestran una miniatura del equipo y el detalle muestra su foto principal. Las fotos de equipos fusionados se consultan desde **Ver fotos**.
 - En el menú de una máquina usa **Unir con otra máquina** para corregir equipos duplicados. La unión conserva las identidades de los ejercicios, sus series, fotos e iconos y los elementos visuales de ambas máquinas.
-- Puedes cambiar un ejercicio de máquina editándolo. Las fotos e iconos propios siguen al ejercicio.
+- Puedes cambiar un ejercicio de máquina editándolo. Las fotos de ejercicios que ya estaban guardadas vuelven a mostrarse en su mosaico y detalle.
 - Borrar una máquina deja sus ejercicios actuales como **Sin máquina** y conserva las series históricas bajo **Equipo eliminado**. Borrar un ejercicio elimina sus series y conserva las rutinas.
 
 El récord global del equipo es el máximo registrado entre sus ejercicios; el récord individual de cada ejercicio permanece separado.

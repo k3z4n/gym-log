@@ -7,6 +7,7 @@ import 'exercise_screens.dart';
 import 'machine_screens.dart';
 import 'routine_screens.dart';
 import 'transfer.dart';
+import 'training_summary.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -55,12 +56,12 @@ class GymApp extends StatelessWidget {
     theme: ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF111411),
+      scaffoldBackgroundColor: const Color(0xFF151615),
       colorScheme: ColorScheme.fromSeed(
         seedColor: lime,
         brightness: Brightness.dark,
         primary: lime,
-        surface: const Color(0xFF1C211C),
+        surface: const Color(0xFF202220),
       ),
       inputDecorationTheme: const InputDecorationTheme(
         border: OutlineInputBorder(),
@@ -148,17 +149,20 @@ class _HomeState extends State<Home> {
       final groups = visible.map((e) => e.machineId).toSet();
       return Scaffold(
         appBar: AppBar(
-          title: const Row(
-            children: [
-              Icon(Icons.fitness_center, color: lime),
-              SizedBox(width: 10),
-              Text(
-                'GYM LOG',
-                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2),
-              ),
-            ],
-          ),
+          title: Text(['Ejercicios', 'Rutinas', 'Progreso'][tab]),
           actions: [
+            if (tab != 2)
+              IconButton(
+                tooltip: 'Filtros',
+                onPressed: showFilters,
+                icon: Badge(
+                  isLabelVisible:
+                      groupFilter.isNotEmpty ||
+                      movementFilter.isNotEmpty ||
+                      (tab == 0 && byMachine),
+                  child: const Icon(Icons.tune),
+                ),
+              ),
             IconButton(
               tooltip: 'Máquinas y equipos',
               icon: const Icon(Icons.category_outlined),
@@ -216,50 +220,7 @@ class _HomeState extends State<Home> {
         body: tab == 2
             ? ProgressPage(store: s)
             : pageBody([
-                Text(
-                  tab == 0 ? 'Lo que hiciste cuenta.' : 'Tu próxima sesión.',
-                  style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  tab == 0
-                      ? 'Ejercicios realizados, cargas e historial por máquina.'
-                      : 'Recomendaciones por grupo muscular y empujar o jalar. Sin indicar peso.',
-                  style: const TextStyle(color: Colors.grey),
-                ),
-                gap,
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: lime,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _stat(
-                          '${tab == 0 ? s.exercises.length : s.routines.length}',
-                          tab == 0 ? 'EJERCICIOS' : 'RUTINAS',
-                        ),
-                      ),
-                      Expanded(
-                        child: _stat(
-                          '${s.exercises.fold<int>(0, (n, e) => n + e.sets.length)}',
-                          'SERIES REALIZADAS',
-                        ),
-                      ),
-                      const Icon(
-                        Icons.trending_up,
-                        color: Colors.black,
-                        size: 32,
-                      ),
-                    ],
-                  ),
-                ),
-                gap,
+                if (tab == 0) ...[TrainingSummary(exercises: s.exercises), gap],
                 TextField(
                   key: ValueKey('search-$tab'),
                   onChanged: (v) => setState(() => query = v),
@@ -271,87 +232,18 @@ class _HomeState extends State<Home> {
                   ),
                 ),
                 gap,
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    SizedBox(
-                      width: 180,
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey('groups-$groupFilter-$tab'),
-                        initialValue: groupFilter,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Grupo muscular',
-                          isDense: true,
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: '',
-                            child: Text('Todos'),
-                          ),
-                          ...muscleGroups.map(
-                            (g) => DropdownMenuItem(value: g, child: Text(g)),
-                          ),
-                        ],
-                        onChanged: (v) => setState(() => groupFilter = v!),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 170,
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey('moves-$movementFilter-$tab'),
-                        initialValue: movementFilter,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Movimiento',
-                          isDense: true,
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: '',
-                            child: Text('Todos'),
-                          ),
-                          ...movements.map(
-                            (g) => DropdownMenuItem(value: g, child: Text(g)),
-                          ),
-                        ],
-                        onChanged: (v) => setState(() => movementFilter = v!),
-                      ),
-                    ),
-                  ],
-                ),
-                gap,
                 if (tab == 0) ...[
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Agrupar por máquina'),
-                    subtitle: const Text(
-                      'Reunir los ejercicios y sus fotos o iconos',
-                    ),
-                    value: byMachine,
-                    onChanged: (v) => setState(() => byMachine = v),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: transferring ? null : exportHistory,
-                      icon: const Icon(Icons.file_download_outlined),
-                      label: const Text('Exportar historial completo'),
-                    ),
-                  ),
-                  gap,
                   if (visible.isEmpty)
                     EmptyState(
                       title: s.exercises.isEmpty
                           ? 'Registra tu primer ejercicio'
                           : 'Sin resultados',
                       text: s.exercises.isEmpty
-                          ? 'Elige una máquina o peso libre, un icono o foto, y registra lo que hiciste.'
+                          ? 'Añade un ejercicio y registra tu primera serie.'
                           : 'Cambia la búsqueda o los filtros.',
                     ),
                   if (!byMachine)
-                    ...visible.map((e) => ExerciseCard(store: s, exercise: e))
+                    ExerciseMosaic(store: s, exercises: visible)
                   else
                     ...groups.map((id) {
                       final entries = visible
@@ -364,22 +256,11 @@ class _HomeState extends State<Home> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            VisualCollage(
-                              visuals: machine == null
-                                  ? entries
-                                        .map(
-                                          (e) => Visual(
-                                            photo: e.photo,
-                                            icon: e.icon,
-                                          ),
-                                        )
-                                        .toList()
-                                  : s.visualsFor(machine),
-                              record: machine == null
-                                  ? null
-                                  : s.machineRecord(machine.id),
-                            ),
                             ListTile(
+                              leading: machine == null
+                                  ? null
+                                  : MachineThumbnail(machine: machine),
+                              isThreeLine: false,
                               title: Text(
                                 machine?.name ?? 'Sin máquina / peso libre',
                                 style: const TextStyle(
@@ -401,18 +282,12 @@ class _HomeState extends State<Home> {
                                       ),
                                     ),
                             ),
-                            ...entries.map(
-                              (e) => ListTile(
-                                leading: Icon(visualIcon(e.icon), color: lime),
-                                title: Text(e.name),
-                                subtitle: Text(
-                                  '${e.group} · ${e.movement} · ${e.sets.length} series',
-                                ),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => openPage(
-                                  context,
-                                  ExercisePage(store: s, exerciseId: e.id),
-                                ),
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: ExerciseMosaic(
+                                store: s,
+                                exercises: entries,
+                                machineImages: false,
                               ),
                             ),
                           ],
@@ -420,24 +295,6 @@ class _HomeState extends State<Home> {
                       );
                     }),
                 ] else ...[
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      TextButton.icon(
-                        onPressed: transferring
-                            ? null
-                            : () => importRoutinesUi(context, s),
-                        icon: const Icon(Icons.file_upload_outlined),
-                        label: const Text('Importar'),
-                      ),
-                      TextButton.icon(
-                        onPressed: transferring ? null : exportPlans,
-                        icon: const Icon(Icons.file_download_outlined),
-                        label: const Text('Exportar todas'),
-                      ),
-                    ],
-                  ),
-                  gap,
                   const Text(
                     'Mis rutinas',
                     style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
@@ -465,9 +322,6 @@ class _HomeState extends State<Home> {
                   const Text(
                     'Recomendaciones para personalizar',
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                  ),
-                  const Text(
-                    'Plantillas editables por músculos y movimiento. No se añaden a tu historial hasta que registres lo realizado.',
                   ),
                   gap,
                   ...recommendations
@@ -534,26 +388,69 @@ class _HomeState extends State<Home> {
       );
     },
   );
-  Widget _stat(String value, String label) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        value,
-        style: const TextStyle(
-          color: Colors.black,
-          fontSize: 29,
-          fontWeight: FontWeight.w900,
+
+  Future<void> showFilters() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Filtros', style: Theme.of(context).textTheme.titleLarge),
+                gap,
+                filterField('Grupo muscular', muscleGroups, groupFilter, (
+                  value,
+                ) {
+                  setState(() => groupFilter = value);
+                  refresh(() {});
+                }),
+                gap,
+                filterField('Movimiento', movements, movementFilter, (value) {
+                  setState(() => movementFilter = value);
+                  refresh(() {});
+                }),
+                if (tab == 0)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Agrupar por máquina'),
+                    value: byMachine,
+                    onChanged: (value) {
+                      setState(() => byMachine = value);
+                      refresh(() {});
+                    },
+                  ),
+                gap,
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Listo'),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
-      Text(
-        label,
-        style: const TextStyle(
-          color: Colors.black87,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 1,
-        ),
-      ),
+    );
+  }
+
+  Widget filterField(
+    String label,
+    List<String> options,
+    String value,
+    ValueChanged<String> onChanged,
+  ) => DropdownButtonFormField<String>(
+    initialValue: value,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label),
+    items: [
+      const DropdownMenuItem(value: '', child: Text('Todos')),
+      for (final option in options)
+        DropdownMenuItem(value: option, child: Text(option)),
     ],
+    onChanged: (value) => onChanged(value!),
   );
 }

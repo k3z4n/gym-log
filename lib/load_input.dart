@@ -63,21 +63,11 @@ class _LoadInputState extends State<LoadInput> {
       children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(
-            draft.hasLoad ? 'Con carga externa' : 'Sin carga externa',
-          ),
-          value: draft.hasLoad,
-          onChanged: (value) => setState(() => draft.hasLoad = value),
+          title: const Text('Sin carga externa'),
+          value: !draft.hasLoad,
+          onChanged: (value) => setState(() => draft.hasLoad = !value),
         ),
         if (draft.hasLoad) ...[
-          DropdownButton<LoadUnit>(
-            value: draft.unit,
-            items: [
-              for (final unit in LoadUnit.values)
-                DropdownMenuItem(value: unit, child: Text(unit.name)),
-            ],
-            onChanged: (unit) => setState(() => draft.setUnit(unit!)),
-          ),
           TextFormField(
             controller: draft.text,
             validator: validKg,
@@ -85,7 +75,17 @@ class _LoadInputState extends State<LoadInput> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: 'Peso realizado o lastre',
-              suffixText: draft.unit.name,
+              suffixIcon: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: DropdownButton<LoadUnit>(
+                  value: draft.unit,
+                  items: [
+                    for (final unit in LoadUnit.values)
+                      DropdownMenuItem(value: unit, child: Text(unit.name)),
+                  ],
+                  onChanged: (unit) => setState(() => draft.setUnit(unit!)),
+                ),
+              ),
             ),
           ),
           if (kg != null && kg.isFinite && kg >= 0) Text(loadLabel(kg)),
@@ -95,11 +95,7 @@ class _LoadInputState extends State<LoadInput> {
             valueListenable: widget.reps!,
             builder: (context, value, _) {
               final reference = exercise.startingSet(int.tryParse(value.text));
-              if (reference == null) {
-                return const Text(
-                  'Aún no hay una referencia para estas repeticiones',
-                );
-              }
+              if (reference == null) return const SizedBox.shrink();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

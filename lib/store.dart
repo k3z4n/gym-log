@@ -220,11 +220,6 @@ class GymStore extends ChangeNotifier {
   Machine? machine(String? id) => machines.where((m) => m.id == id).firstOrNull;
   List<Exercise> forMachine(String? id) =>
       exercises.where((e) => e.machineId == id).toList();
-  List<Visual> visualsFor(Machine m) => [
-    Visual(photo: m.photo, icon: m.icon),
-    ...m.visuals,
-    ...forMachine(m.id).map((e) => Visual(photo: e.photo, icon: e.icon)),
-  ];
   double? machineRecord(String id) {
     return loadRecord(
       exercises.expand((e) => e.sets).where((s) => s.machineId == id),

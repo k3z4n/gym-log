@@ -136,82 +136,6 @@ class VisualTile extends StatelessWidget {
         );
 }
 
-class VisualCollage extends StatelessWidget {
-  const VisualCollage({
-    super.key,
-    required this.visuals,
-    this.height = 190,
-    this.record,
-  });
-  final List<Visual> visuals;
-  final double height;
-  final double? record;
-  @override
-  Widget build(BuildContext context) {
-    final unique = <Visual>[];
-    final keys = <String>{};
-    for (final v in visuals) {
-      final key = v.photo == null
-          ? 'icon:${v.icon}'
-          : 'photo:${v.photo!.length}:${Object.hashAll(v.photo!)}';
-      if (keys.add(key)) unique.add(v);
-    }
-    if (unique.isEmpty) unique.add(const Visual());
-    final displayed = unique.take(4).toList();
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Row(
-            children: displayed
-                .map(
-                  (v) => Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(1),
-                      child: VisualTile(visual: v),
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-          if (record != null) ...[
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.center,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Colors.black87],
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 12,
-              left: 14,
-              right: 14,
-              child: Text(
-                'Récord · ${weight(record!)} kg',
-                style: const TextStyle(
-                  color: lime,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 20,
-                ),
-              ),
-            ),
-          ],
-          if (unique.length > 4)
-            Positioned(
-              top: 10,
-              right: 10,
-              child: Chip(label: Text('+${unique.length - 4}')),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class VisualPicker extends StatefulWidget {
   const VisualPicker({
     super.key,
@@ -250,32 +174,33 @@ class _VisualPickerState extends State<VisualPicker> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: VisualCollage(
-          visuals: [Visual(photo: widget.photo, icon: widget.icon)],
-          height: 150,
+      if (widget.photo != null)
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox.square(
+            dimension: 80,
+            child: VisualTile(
+              visual: Visual(photo: widget.photo, icon: widget.icon),
+            ),
+          ),
         ),
-      ),
-      gap,
-      const Text('Foto opcional · También puedes elegir un icono'),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: visualIcons
-            .map(
-              (i) => Tooltip(
-                message: i,
-                child: ChoiceChip(
-                  label: Icon(visualIcon(i)),
-                  selected: widget.icon == i && widget.photo == null,
-                  onSelected: busy ? null : (_) => widget.onChanged(null, i),
+      if (widget.photo == null)
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: visualIcons
+              .map(
+                (i) => Tooltip(
+                  message: i,
+                  child: ChoiceChip(
+                    label: Icon(visualIcon(i)),
+                    selected: widget.icon == i && widget.photo == null,
+                    onSelected: busy ? null : (_) => widget.onChanged(null, i),
+                  ),
                 ),
-              ),
-            )
-            .toList(),
-      ),
+              )
+              .toList(),
+        ),
       Wrap(
         spacing: 12,
         children: [

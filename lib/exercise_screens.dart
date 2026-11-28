@@ -1,17 +1,11 @@
+import 'muscle_art.dart';
 import 'load_input.dart';
-import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'common.dart';
 import 'models.dart';
 import 'store.dart';
 import 'machine_screens.dart';
 import 'transfer.dart';
-
-List<Visual> exerciseVisuals(GymStore store, Exercise e) => [
-  Visual(photo: e.photo, icon: e.icon),
-  if (store.machine(e.machineId) case final m?)
-    Visual(photo: m.photo, icon: m.icon),
-];
 
 class ExerciseCard extends StatelessWidget {
   const ExerciseCard({super.key, required this.store, required this.exercise});
@@ -20,41 +14,133 @@ class ExerciseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = exercise;
+    return ListTile(
+      title: Text(e.name),
+      subtitle: Text(
+        '${e.group} · ${store.machine(e.machineId)?.name ?? 'Peso libre / sin máquina'}',
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () =>
+          openPage(context, ExercisePage(store: store, exerciseId: e.id)),
+    );
+  }
+}
+
+class ExerciseMosaic extends StatelessWidget {
+  const ExerciseMosaic({
+    super.key,
+    required this.store,
+    required this.exercises,
+    this.machineImages = true,
+  });
+  final GymStore store;
+  final Iterable<Exercise> exercises;
+  final bool machineImages;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final columns = constraints.maxWidth >= 650
+          ? 3
+          : constraints.maxWidth >= 290
+          ? 2
+          : 1;
+      final width = (constraints.maxWidth - 12 * (columns - 1)) / columns;
+      return Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          for (final e in exercises)
+            SizedBox(
+              width: width,
+              child: _ExerciseTile(
+                store: store,
+                exercise: e,
+                machineImages: machineImages,
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+class _ExerciseTile extends StatelessWidget {
+  const _ExerciseTile({
+    required this.store,
+    required this.exercise,
+    required this.machineImages,
+  });
+  final GymStore store;
+  final Exercise exercise;
+  final bool machineImages;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = exercise;
+    final machine = store.machine(e.machineId);
+    final photo = e.photo ?? (machineImages ? machine?.photo : null);
+    final best = e.sets.fold<WorkoutSet?>(null, (best, set) {
+      if ((set.kg ?? 0) <= 0) return best;
+      if (best == null ||
+          set.kg! > best.kg! ||
+          (set.kg == best.kg && set.reps > best.reps)) {
+        return set;
+      }
+      return best;
+    });
+    final unloaded = e.sets
+        .where((s) => s.kg == null)
+        .fold<int>(0, (best, s) => s.reps > best ? s.reps : best);
+    final record = best == null
+        ? (unloaded > 0 ? 'Mejor serie · $unloaded rep.' : null)
+        : 'Récord · ${weight(best.kg!)} kg × ${best.reps}';
     return Card(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () =>
             openPage(context, ExercisePage(store: store, exerciseId: e.id)),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            VisualCollage(visuals: exerciseVisuals(store, e), record: e.record),
+            SizedBox(
+              height: 92,
+              child: photo == null
+                  ? ColoredBox(
+                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                      child: Center(
+                        child: SizedBox.square(
+                          dimension: 60,
+                          child: MuscleArt(group: e.group),
+                        ),
+                      ),
+                    )
+                  : VisualTile(
+                      visual: Visual(photo: photo, icon: e.icon),
+                    ),
+            ),
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     e.name,
-                    style: const TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  Text(
-                    '${e.group} · ${e.movement}',
-                    style: const TextStyle(color: lime),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${store.machine(e.machineId)?.name ?? 'Sin máquina / peso libre'} · ${e.sets.length} series',
-                  ),
-                  if (e.sets.isNotEmpty)
+                  Text(e.group, style: Theme.of(context).textTheme.bodySmall),
+                  if (record != null) ...[
+                    const SizedBox(height: 6),
                     Text(
-                      'Última vez: ${dateLabel(e.sets.first.date)}',
-                      style: const TextStyle(color: Colors.grey),
+                      record,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelMedium?.copyWith(color: lime),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -96,9 +182,8 @@ class _ExerciseEditorState extends State<ExerciseEditor> {
       widget.exercise?.movement ?? widget.recommendation?.movement ?? 'Mixto';
   late String? machineId =
       widget.exercise?.machineId ?? widget.initialMachineId;
-  late String icon =
+  late final String icon =
       widget.exercise?.icon ?? widget.recommendation?.icon ?? 'pesas';
-  late Uint8List? photo = widget.exercise?.photo;
   bool busy = false;
   @override
   void dispose() {
@@ -188,22 +273,11 @@ class _ExerciseEditorState extends State<ExerciseEditor> {
             style: const TextStyle(color: Colors.grey),
           ),
         ),
-      VisualPicker(
-        photo: photo,
-        icon: icon,
-        onChanged: (p, i) => setState(() {
-          photo = p;
-          icon = i;
-        }),
-      ),
-      gap,
       if (widget.exercise == null) ...[
         const Text(
           'Primera serie realizada',
           style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
-        gap,
-        LoadInput(draft: load),
         gap,
         TextFormField(
           controller: reps,
@@ -213,6 +287,8 @@ class _ExerciseEditorState extends State<ExerciseEditor> {
             labelText: 'Repeticiones realizadas',
           ),
         ),
+        gap,
+        LoadInput(draft: load),
         gap,
       ],
       FilledButton.icon(
@@ -230,7 +306,7 @@ class _ExerciseEditorState extends State<ExerciseEditor> {
                       group: group,
                       movement: movement,
                       machineId: machineId,
-                      photo: photo,
+                      photo: widget.exercise?.photo,
                       icon: icon,
                     ),
                     firstSet: widget.exercise == null
@@ -332,25 +408,26 @@ class ExercisePage extends StatelessWidget {
           ],
         ),
         body: pageBody([
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: VisualCollage(
-              visuals: exerciseVisuals(store, e),
-              record: e.record,
-              height: 240,
+          if (e.photo != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                height: 160,
+                child: VisualTile(
+                  visual: Visual(photo: e.photo, icon: e.icon),
+                ),
+              ),
             ),
-          ),
-          gap,
-          Text(
-            '${e.group} · ${e.movement}',
-            style: const TextStyle(color: lime),
-          ),
+            gap,
+          ],
+          Text('${e.group} · ${e.movement}'),
+          if (e.record case final record?)
+            Text('Récord · ${weight(record)} kg'),
           if (store.machine(e.machineId) case final m?)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(visualIcon(m.icon)),
               title: Text(m.name),
-              subtitle: const Text('Ver todos los ejercicios de esta máquina'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () =>
                   openPage(context, MachinePage(store: store, machineId: m.id)),
@@ -465,14 +542,6 @@ class _SetDialogState extends State<SetDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(widget.exercise.name),
-            gap,
-            LoadInput(
-              draft: load,
-              exercise: widget.existing == null ? widget.exercise : null,
-              reps: reps,
-            ),
-            gap,
             TextFormField(
               controller: reps,
               validator: positiveInt,
@@ -480,6 +549,12 @@ class _SetDialogState extends State<SetDialog> {
               decoration: const InputDecoration(
                 labelText: 'Repeticiones realizadas',
               ),
+            ),
+            gap,
+            LoadInput(
+              draft: load,
+              exercise: widget.existing == null ? widget.exercise : null,
+              reps: reps,
             ),
             gap,
             TextButton.icon(

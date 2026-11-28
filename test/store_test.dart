@@ -87,10 +87,6 @@ void main() {
       expect(store.exercises.firstWhere((e) => e.id == 'e1').photo, [4, 5]);
       expect(store.machineRecord('m'), 40);
       expect(store.exercises.firstWhere((e) => e.id == 'e2').record, 20);
-      expect(
-        store.visualsFor(store.machines.single).map((v) => v.icon),
-        containsAll(['polea', 'espalda', 'brazos']),
-      );
     },
   );
   test(

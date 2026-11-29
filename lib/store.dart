@@ -138,7 +138,7 @@ class GymStore extends ChangeNotifier {
         await t.query('machines', orderBy: 'name'),
         await t.query('machine_visuals'),
         await t.query('exercises', orderBy: 'rowid DESC'),
-        await t.query('workout_sets', orderBy: 'date DESC'),
+        await t.query('workout_sets', orderBy: 'date DESC, rowid DESC'),
         await t.query('routines', orderBy: 'rowid DESC'),
         await t.query('routine_exercises', orderBy: 'position'),
       ],

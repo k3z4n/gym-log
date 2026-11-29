@@ -447,44 +447,9 @@ class ExercisePage extends StatelessWidget {
               title: 'Todavía no hay series',
               text: 'Registra el peso y las repeticiones que realizaste.',
             ),
-          ...e.sets.map(
-            (s) => Card(
-              child: ListTile(
-                leading: Icon(
-                  s.kg != null && s.kg == e.record
-                      ? Icons.emoji_events_outlined
-                      : Icons.fitness_center,
-                  color: lime,
-                ),
-                title: Text(
-                  '${s.kg == null ? 'Sin carga externa' : loadLabel(s.kg!)} × ${s.reps} repeticiones',
-                ),
-                subtitle: Text(dateLabel(s.date)),
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (_) =>
-                      SetDialog(store: store, exercise: e, existing: s),
-                ),
-                trailing: IconButton(
-                  tooltip: 'Eliminar serie',
-                  icon: const Icon(Icons.close),
-                  onPressed: () async {
-                    if (!await confirm(
-                      context,
-                      '¿Eliminar serie?',
-                      'Se recalculará el récord de este ejercicio y de su máquina.',
-                    )) {
-                      return;
-                    }
-                    try {
-                      await store.deleteSet(s.id);
-                    } catch (error) {
-                      if (context.mounted) showError(context, error);
-                    }
-                  },
-                ),
-              ),
-            ),
+          DaySetHistory(
+            store: store,
+            entries: [for (final set in e.sets) (exercise: e, set: set)],
           ),
         ]),
         floatingActionButton: FloatingActionButton.extended(
@@ -499,6 +464,107 @@ class ExercisePage extends StatelessWidget {
       );
     },
   );
+}
+
+class DaySetHistory extends StatelessWidget {
+  const DaySetHistory({
+    super.key,
+    required this.store,
+    required this.entries,
+    this.showExercise = false,
+  });
+
+  final GymStore store;
+  final List<({Exercise exercise, WorkoutSet set})> entries;
+  final bool showExercise;
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    final days = <DateTime, List<({Exercise exercise, WorkoutSet set})>>{};
+    for (final entry in entries) {
+      final day = DateUtils.dateOnly(entry.set.date.toLocal());
+      days.putIfAbsent(day, () => []).add(entry);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final day in days.entries) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              localizations.formatFullDate(day.key),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          for (final entry in day.value)
+            _HistorySetTile(
+              store: store,
+              exercise: entry.exercise,
+              set: entry.set,
+              showExercise: showExercise,
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _HistorySetTile extends StatelessWidget {
+  const _HistorySetTile({
+    required this.store,
+    required this.exercise,
+    required this.set,
+    required this.showExercise,
+  });
+  final GymStore store;
+  final Exercise exercise;
+  final WorkoutSet set;
+  final bool showExercise;
+
+  @override
+  Widget build(BuildContext context) {
+    final load = set.kg == null ? 'Sin carga externa' : loadLabel(set.kg!);
+    final time = MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(set.date.toLocal()),
+      alwaysUse24HourFormat: true,
+    );
+    return Card(
+      child: ListTile(
+        leading: Icon(
+          set.kg != null && set.kg == exercise.record
+              ? Icons.emoji_events_outlined
+              : Icons.fitness_center,
+          color: lime,
+        ),
+        title: Text('$load × ${set.reps} repeticiones'),
+        subtitle: Text(showExercise ? '${exercise.name} · $time' : time),
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (_) =>
+              SetDialog(store: store, exercise: exercise, existing: set),
+        ),
+        trailing: IconButton(
+          tooltip: 'Eliminar serie',
+          icon: const Icon(Icons.close),
+          onPressed: () async {
+            if (!await confirm(
+              context,
+              '¿Eliminar serie?',
+              'Se recalculará el récord de este ejercicio y de su máquina.',
+            )) {
+              return;
+            }
+            try {
+              await store.deleteSet(set.id);
+            } catch (error) {
+              if (context.mounted) showError(context, error);
+            }
+          },
+        ),
+      ),
+    );
+  }
 }
 
 class SetDialog extends StatefulWidget {
@@ -519,10 +585,14 @@ class SetDialog extends StatefulWidget {
 
 class _SetDialogState extends State<SetDialog> {
   final form = GlobalKey<FormState>();
-  late final load = LoadDraft(widget.existing);
+  late final template =
+      widget.existing ??
+      widget.exercise.sets
+          .where((set) => set.machineId == widget.exercise.machineId)
+          .firstOrNull;
+  late final load = LoadDraft(template);
   late final reps = TextEditingController(
-    text:
-        '${widget.existing?.reps ?? widget.targetReps ?? (widget.exercise.sets.isEmpty ? 10 : widget.exercise.sets.first.reps)}',
+    text: '${template?.reps ?? widget.targetReps ?? 10}',
   );
   late DateTime date = widget.existing?.date ?? DateTime.now();
   bool busy = false;

@@ -128,16 +128,27 @@ class _HomeState extends State<Home> {
     listenable: widget.store,
     builder: (context, _) {
       final s = widget.store;
-      final visible = s.exercises
-          .where(
-            (e) =>
-                (groupFilter.isEmpty || e.group == groupFilter) &&
-                (movementFilter.isEmpty || e.movement == movementFilter) &&
-                '${e.name} ${s.machine(e.machineId)?.name ?? ''} ${e.group}'
-                    .toLowerCase()
-                    .contains(query.toLowerCase()),
-          )
-          .toList();
+      final visible =
+          s.exercises
+              .where(
+                (e) =>
+                    (groupFilter.isEmpty || e.group == groupFilter) &&
+                    (movementFilter.isEmpty || e.movement == movementFilter) &&
+                    '${e.name} ${s.machine(e.machineId)?.name ?? ''} ${e.group}'
+                        .toLowerCase()
+                        .contains(query.toLowerCase()),
+              )
+              .indexed
+              .toList()
+            ..sort((a, b) {
+              final first = a.$2.sets.firstOrNull?.date;
+              final second = b.$2.sets.firstOrNull?.date;
+              if (first == null && second != null) return 1;
+              if (first != null && second == null) return -1;
+              final order = first == null ? 0 : second!.compareTo(first);
+              return order == 0 ? a.$1.compareTo(b.$1) : order;
+            });
+      final orderedExercises = visible.map((entry) => entry.$2).toList();
       final routines = s.routines
           .where(
             (r) =>
@@ -146,7 +157,7 @@ class _HomeState extends State<Home> {
                 r.name.toLowerCase().contains(query.toLowerCase()),
           )
           .toList();
-      final groups = visible.map((e) => e.machineId).toSet();
+      final groups = orderedExercises.map((e) => e.machineId).toSet();
       return Scaffold(
         appBar: AppBar(
           title: Text(['Ejercicios', 'Rutinas', 'Progreso'][tab]),
@@ -233,7 +244,7 @@ class _HomeState extends State<Home> {
                 ),
                 gap,
                 if (tab == 0) ...[
-                  if (visible.isEmpty)
+                  if (orderedExercises.isEmpty)
                     EmptyState(
                       title: s.exercises.isEmpty
                           ? 'Registra tu primer ejercicio'
@@ -243,10 +254,10 @@ class _HomeState extends State<Home> {
                           : 'Cambia la búsqueda o los filtros.',
                     ),
                   if (!byMachine)
-                    ExerciseMosaic(store: s, exercises: visible)
+                    ExerciseMosaic(store: s, exercises: orderedExercises)
                   else
                     ...groups.map((id) {
-                      final entries = visible
+                      final entries = orderedExercises
                           .where((e) => e.machineId == id)
                           .toList();
                       final machine = s.machine(id);

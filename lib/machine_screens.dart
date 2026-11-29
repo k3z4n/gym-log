@@ -288,6 +288,17 @@ class MachinePage extends StatelessWidget {
                   'Registra un ejercicio o asigna uno existente a esta máquina.',
             ),
           ...entries.map((e) => ExerciseCard(store: store, exercise: e)),
+          gap,
+          Text('Series por día', style: Theme.of(context).textTheme.titleLarge),
+          DaySetHistory(
+            store: store,
+            showExercise: true,
+            entries: [
+              for (final exercise in store.exercises)
+                for (final set in exercise.sets)
+                  if (set.machineId == m.id) (exercise: exercise, set: set),
+            ]..sort((a, b) => b.set.date.compareTo(a.set.date)),
+          ),
         ]),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => openPage(

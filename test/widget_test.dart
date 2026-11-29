@@ -74,6 +74,10 @@ void main() {
       expect(find.byType(Image), findsNWidgets(2));
       expect(find.text('1 de 7 días con entrenamiento'), findsOneWidget);
       expect(find.text('Récord · 40.5 kg × 10'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Extensión de tríceps')).dx,
+        lessThan(tester.getTopLeft(find.text('Jalón al pecho')).dx),
+      );
       await tester.ensureVisible(find.text('Jalón al pecho'));
       await tester.tap(find.text('Jalón al pecho'));
       await tester.pumpAndSettle();
@@ -82,6 +86,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Sin carga externa'), findsOneWidget);
       expect(find.text('Guardar'), findsOneWidget);
+      expect(find.text('40.5'), findsOneWidget);
+      expect(find.text('10'), findsOneWidget);
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
       Navigator.of(tester.element(find.text('Récord · 40.5 kg'))).pop();

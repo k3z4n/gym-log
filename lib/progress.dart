@@ -21,16 +21,23 @@ class _ProgressPageState extends State<ProgressPage> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final labels = MaterialLocalizations.of(context);
-    final activity = <DateTime, Map<String, Map<Exercise, WorkoutSet>>>{};
+    final activity =
+        <
+          DateTime,
+          Map<String, Map<Exercise, ({int count, WorkoutSet best})>>
+        >{};
     for (final exercise in widget.store.exercises) {
       for (final set in exercise.sets) {
         final date = DateUtils.dateOnly(set.date.toLocal());
         final groups = activity.putIfAbsent(date, () => {});
         final exercises = groups.putIfAbsent(exercise.group, () => {});
         final previous = exercises[exercise];
-        if (previous == null || _isBetter(set, previous)) {
-          exercises[exercise] = set;
-        }
+        exercises[exercise] = (
+          count: (previous?.count ?? 0) + 1,
+          best: previous == null || _isBetter(set, previous.best)
+              ? set
+              : previous.best,
+        );
       }
     }
     final first = DateTime(month.year, month.month);
@@ -172,8 +179,10 @@ class _ProgressPageState extends State<ProgressPage> {
         for (final item in entry.value.entries)
           ListTile(
             dense: true,
-            title: Text(item.key.name),
-            subtitle: Text(_setLabel(item.value)),
+            title: Text(
+              "${item.key.name} · ${item.value.count} ${item.value.count == 1 ? 'serie' : 'series'}",
+            ),
+            subtitle: Text('Mejor serie · ${_setLabel(item.value.best)}'),
           ),
       ],
     ]);

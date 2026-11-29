@@ -106,8 +106,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('Mes anterior'), findsOneWidget);
       expect(find.byType(MuscleArt), findsWidgets);
-      await tester.scrollUntilVisible(find.text('40.5 kg × 10'), 180);
-      expect(find.text('40.5 kg × 10'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Mejor serie · 40.5 kg × 10'),
+        180,
+      );
+      expect(find.text('Mejor serie · 40.5 kg × 10'), findsOneWidget);
+      expect(find.text('Jalón al pecho · 1 serie'), findsOneWidget);
       expect(find.text('Ejercicio'), findsNothing);
       expect(find.textContaining('Semana del'), findsNothing);
       expect(tester.takeException(), isNull);

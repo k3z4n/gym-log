@@ -8,7 +8,7 @@ La pestaña **Ejercicios** registra el nombre del ejercicio, grupo muscular, mov
 
 Las máquinas admiten una foto opcional. El récord es el mayor peso realmente registrado, se muestra en el mosaico y en el detalle y se recalcula al editar o borrar series. Puedes registrar series sin carga externa o ingresar peso y lastre en kg o lb. Al añadir una serie, se sugiere una carga de partida basada en la serie más reciente del mismo ejercicio y equipo que alcanzó las repeticiones previstas. Los registros anteriores de 0 kg se conservan y puedes corregirlos manualmente.
 
-En **Progreso**, el calendario marca los días de entrenamiento con una ilustración del grupo muscular. Al elegir un día puedes consultar sus series y el resumen de la semana. En **Ejercicio** puedes ver la evolución de la carga y las repeticiones por equipo.
+En **Progreso**, el calendario marca los días de entrenamiento con una ilustración del grupo muscular. Al elegir un día ves los ejercicios agrupados por músculo y la mejor serie de cada uno en esa fecha.
 
 ### Máquinas compartidas
 

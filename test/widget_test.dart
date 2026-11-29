@@ -104,12 +104,12 @@ void main() {
       expect(find.byType(Image), findsNWidgets(2));
       await tester.tap(find.text('Progreso').last);
       await tester.pumpAndSettle();
-      expect(find.text('Actividad'), findsOneWidget);
       expect(find.byTooltip('Mes anterior'), findsOneWidget);
       expect(find.byType(MuscleArt), findsWidgets);
-      await tester.tap(find.text('Ejercicio'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('40.5 kg'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('40.5 kg × 10'), 180);
+      expect(find.text('40.5 kg × 10'), findsOneWidget);
+      expect(find.text('Ejercicio'), findsNothing);
+      expect(find.textContaining('Semana del'), findsNothing);
       expect(tester.takeException(), isNull);
       await cleanup(tester);
     },
